@@ -1,0 +1,164 @@
+{
+  "info": {
+    "name": "Employee Bus Management System - API V1",
+    "description": "Day 07 Task 06 - API endpoint testing collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Get Employees",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8000/api/v1/employees"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+            "pm.test('Response has standard JSON format', function () { var j = pm.response.json(); pm.expect(j.success).to.eql(true); pm.expect(j).to.have.property('message'); pm.expect(j).to.have.property('errors'); pm.expect(j.data).to.be.an('array'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "2. Get Employee By ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8000/api/v1/employees/1"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 200 or 404', function () { pm.expect([200,404]).to.include(pm.response.code); });",
+            "pm.test('Response uses standard JSON format', function () { var j = pm.response.json(); pm.expect(j).to.have.property('success'); pm.expect(j).to.have.property('message'); pm.expect(j).to.have.property('errors'); pm.expect(j).to.have.property('data'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "3. Create Employee - Valid Data",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Test Employee\",\n  \"email\": \"postman.{{$timestamp}}@example.com\",\n  \"phone\": \"9876543210\",\n  \"password\": \"Test@12345\",\n  \"employee_code\": \"PM-{{$timestamp}}\",\n  \"department\": \"IT\",\n  \"designation\": \"API Tester\",\n  \"office_location\": \"Vijayawada\",\n  \"joining_date\": \"2026-12-28\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "http://127.0.0.1:8000/api/v1/employees"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 201 or 422 if duplicate', function () { pm.expect([201,422]).to.include(pm.response.code); });",
+            "pm.test('Response uses standard JSON format', function () { var j = pm.response.json(); pm.expect(j).to.have.property('success'); pm.expect(j).to.have.property('message'); pm.expect(j).to.have.property('errors'); pm.expect(j).to.have.property('data'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "4. Get Buses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8000/api/v1/buses"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+            "pm.test('Data is an array', function () { var j = pm.response.json(); pm.expect(j.success).to.eql(true); pm.expect(j.data).to.be.an('array'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "5. Get Trips",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8000/api/v1/trips"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+            "pm.test('Data is an array', function () { var j = pm.response.json(); pm.expect(j.success).to.eql(true); pm.expect(j.data).to.be.an('array'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "6. Employee Not Found - 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://127.0.0.1:8000/api/v1/employees/99999"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+            "pm.test('Error response format is correct', function () { var j = pm.response.json(); pm.expect(j.success).to.eql(false); pm.expect(j.message).to.eql('Employee not found.'); pm.expect(j.errors).to.eql(null); pm.expect(j.data).to.eql(null); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "7. Empty Employee Request - 422",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+        "url": "http://127.0.0.1:8000/api/v1/employees"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+            "pm.test('Validation errors are returned', function () { var j = pm.response.json(); pm.expect(j.success).to.eql(false); pm.expect(j.message).to.eql('Validation failed.'); pm.expect(j.errors).to.be.an('object'); pm.expect(j.data).to.eql(null); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "8. Invalid Email - 422",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Invalid Email Test\",\n  \"email\": \"not-an-email\",\n  \"phone\": \"9876543210\",\n  \"password\": \"Test@12345\",\n  \"employee_code\": \"INVALID-{{$timestamp}}\",\n  \"department\": \"IT\",\n  \"designation\": \"Tester\",\n  \"office_location\": \"Vijayawada\",\n  \"joining_date\": \"2026-12-28\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "http://127.0.0.1:8000/api/v1/employees"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Status is 422', function () { pm.response.to.have.status(422); });",
+            "pm.test('Email validation error is returned', function () { var j = pm.response.json(); pm.expect(j.success).to.eql(false); pm.expect(j.errors).to.have.property('email'); pm.expect(j.data).to.eql(null); });"
+          ]
+        }
+      }]
+    }
+  ]
+}
