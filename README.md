@@ -128,6 +128,8 @@ Role checks use the existing `roles` and `user_roles` tables through the `User::
 | `GET /api/v1/profile` | Authenticated |
 | `POST /api/v1/logout` | Authenticated |
 | `GET /api/v1/employee/dashboard` | Employee |
+| `GET /api/v1/employee/profile` | Employee |
+| `PUT /api/v1/employee/profile` | Employee |
 | `GET /api/v1/driver/dashboard` | Driver |
 | `GET /api/v1/admin/dashboard` | Admin (`Transport Admin`) |
 | `GET /api/v1/admin/employees` | Admin (`Transport Admin`) |
@@ -140,7 +142,76 @@ Role checks use the existing `roles` and `user_roles` tables through the `User::
 | `GET /api/v1/buses`, `GET /api/v1/buses/{id}` | Admin (`Transport Admin`) |
 | `GET /api/v1/trips` | Admin (`Transport Admin`) |
 
-## Postman Collection
+## Employee Profile API
+
+Both endpoints require `Authorization: Bearer <sanctum-token>` and the `Employee` role. The employee is always resolved from the authenticated token, never from an employee ID supplied by the client.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/employee/profile` | Retrieve the authenticated employee's profile |
+| `PUT` | `/api/v1/employee/profile` | Update permitted profile fields |
+
+The profile response contains the safe fields `id`, `employee_code`, `full_name`, `email`, `phone`, `address`, `department`, `designation`, `office_location` and `joining_date`. It does not expose passwords, tokens, account status, roles or salary information.
+
+### Update Validation Rules
+
+Only `phone`, `address` and `department` are employee-editable. `phone` is stored on the `users` table; `address` and `department` are stored on the `employees` table.
+
+| Field | Rules |
+|---|---|
+| `phone` | `sometimes`, `required`, `string`, `max:15` |
+| `address` | `sometimes`, `nullable`, `string`, `max:255` |
+| `department` | `sometimes`, `nullable`, `string`, `max:100` |
+| `designation` | Read-only for employees |
+
+Restricted or administrator-controlled fields such as `employee_code`, `designation`, `office_location`, `joining_date`, `role`, `status`, `salary` and ID fields are rejected with `422 Unprocessable Entity` (listed under `errors.unsupported_fields`). A request containing any disallowed field is rejected as a whole.
+
+Example update request:
+
+```json
+{
+  "phone": "9123456789",
+  "address": "Hyderabad, Telangana",
+  "department": "Operations"
+}
+```
+
+### Consistent JSON Error Responses
+
+API errors use the standard response shape:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed.",
+  "errors": {
+    "phone": ["The phone field must not be greater than 15 characters."]
+  },
+  "data": null
+}
+```
+
+Status codes covered: `401` unauthenticated, `403` forbidden role, `404` profile/resource not found, `422` validation failure, and `500` unexpected server error. Unhandled exceptions return a generic `500` message without exception details or stack traces.
+
+The schema migration `2026_12_29_000000_add_address_and_make_department_nullable_on_employees_table.php` adds the nullable `address` column and makes `department` nullable to support the Task 03 validation rules.
+
+## Postman Collections
+
+The Task 03 profile routes and validation collection is stored at:
+
+```text
+docs/postman/Employee_Profile_Task03.json
+```
+
+It covers login, profile retrieval, valid update, empty/null phone, phone over 15 characters, invalid data types, missing token (`401`), non-employee (`403`), missing employee profile (`404`), restricted fields (`422`), and confirmation that rejected requests did not change persisted data.
+
+The Task 02 employee profile Postman collection is stored at:
+
+```text
+docs/postman/Employee_Profile_Task02.json
+```
+
+It logs in with the seeded employee account (`employee02.test@example.com` / `Password@123`), saves the token, retrieves the profile, updates `phone`, verifies that protected fields are rejected, and checks that unauthenticated access returns `401`.
 
 The authentication and RBAC Postman collection is stored at:
 
@@ -171,6 +242,12 @@ npx --yes newman run "docs/postman/Employee_Bus_Management_Auth_RBAC.json" --rep
 
 ```powershell
 php artisan test
+```
+
+If the local PHP CLI does not have the SQLite PDO driver enabled, run PHPUnit directly with the bundled extensions:
+
+```powershell
+php -d extension=pdo_sqlite -d extension=sqlite3 vendor/bin/phpunit
 ```
 
 ## License

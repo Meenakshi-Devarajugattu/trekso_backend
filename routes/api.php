@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\ApiResponse;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BusController;
 use App\Http\Controllers\Api\V1\EmployeeController;
+use App\Http\Controllers\Api\V1\EmployeeProfileController;
 use App\Http\Controllers\Api\V1\TripController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +50,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/employee/dashboard', function () {
                 return ApiResponse::success('Employee access granted.', null);
             });
+
+            Route::get('/employee/profile', [EmployeeProfileController::class, 'show']);
+            Route::put('/employee/profile', [EmployeeProfileController::class, 'update']);
         });
 
         // Driver routes
