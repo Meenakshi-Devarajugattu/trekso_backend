@@ -1,0 +1,946 @@
+{
+  "info": {
+    "_postman_id": "b7d4e9a2-6c3f-4d92-8f1a-1d2e3c4b5a12",
+    "name": "Employee Bus Management System - Day 12 Bus & Driver Management Tests",
+    "description": "Day 12 / Task 09 proof-of-work collection for admin Bus Management, Driver Management and Driver Assignment APIs. Run the full collection in order with Collection Runner. It covers admin/employee login, employee 403 authorization, bus CRUD/validation/duplicate checks, driver CRUD, available-driver filtering, driver assignment, assignment conflict (409), assignment reflection, deactivation and cleanup.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "admin_email", "value": "admin@example.com" },
+    { "key": "admin_password", "value": "Trekso@123" },
+    { "key": "employee_email", "value": "rahul@example.com" },
+    { "key": "employee_password", "value": "Trekso@123" },
+    { "key": "admin_token", "value": "" },
+    { "key": "employee_token", "value": "" },
+    { "key": "unique_bus_registration", "value": "" },
+    { "key": "unique_driver_email", "value": "" },
+    { "key": "unique_driver_license", "value": "" },
+    { "key": "bus_id", "value": "" },
+    { "key": "second_bus_id", "value": "" },
+    { "key": "driver_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Login - Admin and Generate Unique Test Data",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const suffix = Date.now().toString().slice(-6);",
+              "pm.collectionVariables.set('unique_bus_registration', 'AP16D12' + suffix);",
+              "pm.collectionVariables.set('unique_driver_email', 'driver.day12.' + suffix + '@example.com');",
+              "pm.collectionVariables.set('unique_driver_license', 'LIC-D12-' + suffix);",
+              "pm.test('Admin token returned and saved', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.access_token).to.be.a('string').and.not.empty;",
+              "  pm.expect(body.data.user.roles).to.include('Transport Admin');",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('admin_token', body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as Transport Admin, store the Bearer token and generate unique bus/driver test values."
+      },
+      "response": []
+    },
+    {
+      "name": "02. Login - Employee",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Employee token returned and saved', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.access_token).to.be.a('string').and.not.empty;",
+              "  pm.expect(body.data.user.roles).to.include('Employee');",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('employee_token', body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as an Employee and store the non-admin Bearer token."
+      },
+      "response": []
+    },
+    {
+      "name": "03. Employee Access Admin Buses - 403 Forbidden",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 403', function () { pm.response.to.have.status(403); });",
+              "const body = pm.response.json();",
+              "pm.test('Forbidden response is returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('You do not have permission to access this resource.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{employee_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses"]
+        },
+        "description": "Administrator authorization check: employee cannot access admin bus management."
+      },
+      "response": []
+    },
+    {
+      "name": "04. Register a New Bus",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Bus is created', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Bus registered successfully.');",
+              "  pm.expect(body.data.registration_number).to.eql(pm.collectionVariables.get('unique_bus_registration'));",
+              "  pm.expect(body.data.capacity).to.eql(40);",
+              "  pm.expect(body.data.status).to.eql('active');",
+              "});",
+              "if (body.data && body.data.id) { pm.collectionVariables.set('bus_id', body.data.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"registration_number\": \"{{unique_bus_registration}}\",\n  \"bus_model\": \"Day 12 Test Coach\",\n  \"capacity\": 40,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses"]
+        },
+        "description": "Register a new bus and store its id for later requests."
+      },
+      "response": []
+    },
+    {
+      "name": "05. Retrieve All Buses",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const busId = Number(pm.collectionVariables.get('bus_id'));",
+              "pm.test('Bus list is returned with created bus', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Buses retrieved successfully.');",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  pm.expect(body.data.some(function (bus) { return bus.id === busId; })).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses"]
+        },
+        "description": "Retrieve all buses as admin."
+      },
+      "response": []
+    },
+    {
+      "name": "06. Get Bus Details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Bus details are returned', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Bus details retrieved successfully.');",
+              "  pm.expect(body.data.id).to.eql(Number(pm.collectionVariables.get('bus_id')));",
+              "  pm.expect(body.data.registration_number).to.eql(pm.collectionVariables.get('unique_bus_registration'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{bus_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{bus_id}}"]
+        },
+        "description": "Retrieve a single bus by id."
+      },
+      "response": []
+    },
+    {
+      "name": "07. Update Bus Capacity",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Capacity is updated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Bus updated successfully.');",
+              "  pm.expect(body.data.capacity).to.eql(55);",
+              "  pm.expect(body.data.seating_capacity).to.eql(55);",
+              "  pm.expect(body.data.status).to.eql('active');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"capacity\": 55,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{bus_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{bus_id}}"]
+        },
+        "description": "Update the bus seating capacity."
+      },
+      "response": []
+    },
+    {
+      "name": "08. Submit Invalid Bus Capacity - 422",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Validation error returned for capacity', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Validation failed.');",
+              "  pm.expect(body.errors).to.have.property('capacity');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"registration_number\": \"{{unique_bus_registration}}-BAD\",\n  \"capacity\": 0,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses"]
+        },
+        "description": "Server-side validation: capacity must be between 1 and 100."
+      },
+      "response": []
+    },
+    {
+      "name": "09. Register Duplicate Bus Number - Validation Error",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Duplicate registration validation error returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Validation failed.');",
+              "  pm.expect(body.errors).to.have.property('registration_number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"registration_number\": \"{{unique_bus_registration}}\",\n  \"capacity\": 45,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses"]
+        },
+        "description": "Duplicate bus registration number is rejected with 422."
+      },
+      "response": []
+    },
+    {
+      "name": "10. Register a New Driver",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Driver is created', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Driver registered successfully.');",
+              "  pm.expect(body.data.name).to.eql('Day12 Test Driver');",
+              "  pm.expect(body.data.email).to.eql(pm.collectionVariables.get('unique_driver_email'));",
+              "  pm.expect(body.data.status).to.eql('available');",
+              "});",
+              "if (body.data && body.data.id) { pm.collectionVariables.set('driver_id', body.data.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Day12 Test Driver\",\n  \"phone\": \"9000000012\",\n  \"email\": \"{{unique_driver_email}}\",\n  \"license_number\": \"{{unique_driver_license}}\",\n  \"license_expiry\": \"2030-12-31\",\n  \"experience_years\": 5,\n  \"status\": \"available\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/drivers",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "drivers"]
+        },
+        "description": "Register a new available driver and store its id."
+      },
+      "response": []
+    },
+    {
+      "name": "11. Retrieve All Drivers",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const driverId = Number(pm.collectionVariables.get('driver_id'));",
+              "pm.test('Driver list is returned with created driver', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Drivers retrieved successfully.');",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  pm.expect(body.data.some(function (driver) { return driver.id === driverId; })).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/drivers",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "drivers"]
+        },
+        "description": "Retrieve all drivers as admin."
+      },
+      "response": []
+    },
+    {
+      "name": "12. Get Driver Details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Driver details are returned', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Driver details retrieved successfully.');",
+              "  pm.expect(body.data.id).to.eql(Number(pm.collectionVariables.get('driver_id')));",
+              "  pm.expect(body.data.email).to.eql(pm.collectionVariables.get('unique_driver_email'));",
+              "  pm.expect(body.data.status).to.eql('available');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/drivers/{{driver_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "drivers", "{{driver_id}}"]
+        },
+        "description": "Retrieve a single driver by id."
+      },
+      "response": []
+    },
+    {
+      "name": "13. Update Driver Details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Driver details are updated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Driver updated successfully.');",
+              "  pm.expect(body.data.name).to.eql('Day12 Updated Driver');",
+              "  pm.expect(body.data.phone).to.eql('9000000013');",
+              "  pm.expect(body.data.experience_years).to.eql(6);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Day12 Updated Driver\",\n  \"phone\": \"9000000013\",\n  \"experience_years\": 6\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/drivers/{{driver_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "drivers", "{{driver_id}}"]
+        },
+        "description": "Update permitted driver fields only."
+      },
+      "response": []
+    },
+    {
+      "name": "14. Register Second Bus for Assignment Conflict Test",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Second bus is created', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.registration_number).to.eql(pm.collectionVariables.get('unique_bus_registration') + 'B');",
+              "  pm.expect(body.data.status).to.eql('active');",
+              "});",
+              "if (body.data && body.data.id) { pm.collectionVariables.set('second_bus_id', body.data.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"registration_number\": \"{{unique_bus_registration}}B\",\n  \"bus_model\": \"Day 12 Second Coach\",\n  \"capacity\": 40,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses"]
+        },
+        "description": "Create a second active bus used to test assignment conflict."
+      },
+      "response": []
+    },
+    {
+      "name": "15. Assign Available Driver",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Driver assignment succeeds', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Driver assigned successfully.');",
+              "  pm.expect(body.data.bus_id).to.eql(Number(pm.collectionVariables.get('bus_id')));",
+              "  pm.expect(body.data.driver_id).to.eql(Number(pm.collectionVariables.get('driver_id')));",
+              "  pm.expect(body.data.driver_name).to.eql('Day12 Updated Driver');",
+              "  pm.expect(body.data.driver_status).to.eql('assigned');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"driver_id\": {{driver_id}}\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{bus_id}}/assign-driver",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{bus_id}}", "assign-driver"]
+        },
+        "description": "Assign the available driver to the active bus."
+      },
+      "response": []
+    },
+    {
+      "name": "16. Assign Already Assigned Driver - 409 Conflict",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 409', function () { pm.response.to.have.status(409); });",
+              "const body = pm.response.json();",
+              "pm.test('Assignment conflict is rejected', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Selected driver is already assigned to another bus.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"driver_id\": {{driver_id}}\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{second_bus_id}}/assign-driver",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{second_bus_id}}", "assign-driver"]
+        },
+        "description": "Assigning an already assigned driver to another bus must be rejected."
+      },
+      "response": []
+    },
+    {
+      "name": "17. Bus Shows Assigned Driver",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Bus reflects assigned driver', function () {",
+              "  pm.expect(body.data.driver_id).to.eql(Number(pm.collectionVariables.get('driver_id')));",
+              "  pm.expect(body.data.driver).to.not.eql(null);",
+              "  pm.expect(body.data.driver.name).to.eql('Day12 Updated Driver');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{bus_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{bus_id}}"]
+        },
+        "description": "Verify the bus details show the assigned driver."
+      },
+      "response": []
+    },
+    {
+      "name": "18. Available Drivers Exclude Assigned Driver",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const driverId = Number(pm.collectionVariables.get('driver_id'));",
+              "pm.test('Assigned driver is not in available drivers list', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  pm.expect(body.data.some(function (driver) { return driver.id === driverId; })).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/drivers?status=available",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "drivers"],
+          "query": [{ "key": "status", "value": "available" }]
+        },
+        "description": "Available-driver dropdown source must exclude assigned drivers."
+      },
+      "response": []
+    },
+    {
+      "name": "19. Remove Driver Assignment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Driver assignment is removed', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Driver assignment removed successfully.');",
+              "  pm.expect(body.data.bus_id).to.eql(Number(pm.collectionVariables.get('bus_id')));",
+              "  pm.expect(body.data.removed_driver_id).to.eql(Number(pm.collectionVariables.get('driver_id')));",
+              "  pm.expect(body.data.driver_status).to.eql('available');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{bus_id}}/assign-driver",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{bus_id}}", "assign-driver"]
+        },
+        "description": "Remove the assignment and return the driver to available status."
+      },
+      "response": []
+    },
+    {
+      "name": "20. Deactivate Driver",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Driver is deactivated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.status).to.eql('inactive');",
+              "  pm.expect(body.data.availability_status).to.eql('Inactive');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"inactive\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/drivers/{{driver_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "drivers", "{{driver_id}}"]
+        },
+        "description": "Safe driver deactivation through status update."
+      },
+      "response": []
+    },
+    {
+      "name": "21. Deactivate Bus",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Bus is deactivated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.status).to.eql('inactive');",
+              "  pm.expect(body.data.bus_status).to.eql('Inactive');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"inactive\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{bus_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{bus_id}}"]
+        },
+        "description": "Safe bus deactivation through status update."
+      },
+      "response": []
+    },
+    {
+      "name": "22. Delete Unassigned Test Bus",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Bus is deleted', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Bus deleted successfully.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{second_bus_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{second_bus_id}}"]
+        },
+        "description": "Delete the unassigned second test bus."
+      },
+      "response": []
+    },
+    {
+      "name": "23. Delete Deactivated Test Bus",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Bus is deleted', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Bus deleted successfully.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/buses/{{bus_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "buses", "{{bus_id}}"]
+        },
+        "description": "Delete the deactivated test bus after assignment removal."
+      },
+      "response": []
+    },
+    {
+      "name": "24. Delete Deactivated Test Driver",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Driver is deleted', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Driver deleted successfully.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/drivers/{{driver_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "drivers", "{{driver_id}}"]
+        },
+        "description": "Delete the deactivated test driver to clean up test data."
+      },
+      "response": []
+    }
+  ]
+}
