@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\ApiResponse;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BusController;
+use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmployeeProfileController;
 use App\Http\Controllers\Api\V1\TripController;
@@ -72,7 +73,17 @@ Route::prefix('v1')->group(function () {
             Route::get('/admin/employees/{id}', [EmployeeController::class, 'show']);
             Route::post('/admin/employees', [EmployeeController::class, 'store']);
             Route::get('/admin/buses', [BusController::class, 'index']);
+            Route::post('/admin/buses', [BusController::class, 'store']);
+            Route::post('/admin/buses/{id}/assign-driver', [BusController::class, 'assignDriver']);
+            Route::delete('/admin/buses/{id}/assign-driver', [BusController::class, 'removeDriverAssignment']);
             Route::get('/admin/buses/{id}', [BusController::class, 'show']);
+            Route::put('/admin/buses/{id}', [BusController::class, 'update']);
+            Route::delete('/admin/buses/{id}', [BusController::class, 'destroy']);
+            Route::get('/admin/drivers', [DriverController::class, 'index']);
+            Route::post('/admin/drivers', [DriverController::class, 'store']);
+            Route::get('/admin/drivers/{id}', [DriverController::class, 'show']);
+            Route::put('/admin/drivers/{id}', [DriverController::class, 'update']);
+            Route::delete('/admin/drivers/{id}', [DriverController::class, 'destroy']);
             Route::get('/admin/trips', [TripController::class, 'index']);
 
             // Existing Day 08 endpoints preserved under admin access
