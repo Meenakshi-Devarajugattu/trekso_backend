@@ -1,0 +1,610 @@
+{
+  "info": {
+    "_postman_id": "e7b1c3d4-5a6f-4b8e-9c0d-1f2a3b4c5d03",
+    "name": "Employee Bus Management System - Profile Routes and Validation (Task 03)",
+    "description": "Postman proof-of-work collection for Task 03. Covers valid retrieval/update, phone validation, length limits, invalid data types, missing token (401), non-employee (403), missing employee profile (404), restricted fields (422), and consistent JSON error shapes. Run the full collection in order with Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "employee_email", "value": "employee02.test@example.com" },
+    { "key": "employee_password", "value": "Password@123" },
+    { "key": "updated_phone", "value": "9123456789" },
+    { "key": "updated_address", "value": "Hyderabad, Telangana" },
+    { "key": "updated_department", "value": "Operations" },
+    { "key": "driver_email", "value": "arjun@example.com" },
+    { "key": "driver_password", "value": "Trekso@123" },
+    { "key": "unlinked_email", "value": "rahul@example.com" },
+    { "key": "unlinked_password", "value": "Trekso@123" },
+    { "key": "employee_token", "value": "" },
+    { "key": "driver_token", "value": "" },
+    { "key": "unlinked_token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Login - Seeded Employee",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Employee token returned and saved\", function () {",
+              "    pm.expect(body.success).to.eql(true);",
+              "    pm.expect(body.data.access_token).to.be.a(\"string\");",
+              "    pm.expect(body.data.access_token.length).to.be.above(0);",
+              "    pm.expect(body.data.user.email).to.eql(pm.collectionVariables.get(\"employee_email\"));",
+              "    pm.expect(body.data.user.roles).to.include(\"Employee\");",
+              "    pm.expect(body.data.user).to.not.have.property(\"password\");",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set(\"employee_token\", body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as employee02.test@example.com and save the Sanctum Bearer token."
+      },
+      "response": []
+    },
+    {
+      "name": "02. Get Employee Profile",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const profile = body.data;",
+              "pm.test(\"Profile retrieved from token identity\", function () {",
+              "    pm.expect(body.success).to.eql(true);",
+              "    pm.expect(body.message).to.eql(\"Employee profile retrieved successfully.\");",
+              "    pm.expect(profile.email).to.eql(pm.collectionVariables.get(\"employee_email\"));",
+              "    [\"id\", \"employee_code\", \"full_name\", \"email\", \"phone\", \"address\", \"department\", \"designation\", \"office_location\", \"joining_date\"].forEach(function (field) {",
+              "        pm.expect(profile).to.have.property(field);",
+              "    });",
+              "});",
+              "pm.test(\"Sensitive fields are not exposed\", function () {",
+              "    [\"password\", \"remember_token\", \"status\", \"roles\", \"access_token\", \"salary\"].forEach(function (field) {",
+              "        pm.expect(profile).to.not.have.property(field);",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Valid retrieval using the authenticated employee token."
+      },
+      "response": []
+    },
+    {
+      "name": "03. Case 1 - Valid Profile Update",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Permitted fields updated and safe profile returned\", function () {",
+              "    pm.expect(body.success).to.eql(true);",
+              "    pm.expect(body.message).to.eql(\"Employee profile updated successfully.\");",
+              "    pm.expect(body.data.phone).to.eql(pm.collectionVariables.get(\"updated_phone\"));",
+              "    pm.expect(body.data.address).to.eql(pm.collectionVariables.get(\"updated_address\"));",
+              "    pm.expect(body.data.department).to.eql(pm.collectionVariables.get(\"updated_department\"));",
+              "    pm.expect(body.data.designation).to.eql(\"Software Developer\");",
+              "    pm.expect(body.data.employee_code).to.eql(\"EMP002\");",
+              "    pm.expect(body.data).to.not.have.property(\"password\");",
+              "    pm.expect(body.data).to.not.have.property(\"access_token\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"{{updated_phone}}\",\n  \"address\": \"{{updated_address}}\",\n  \"department\": \"{{updated_department}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Valid update using permitted fields: phone, address and department."
+      },
+      "response": []
+    },
+    {
+      "name": "04. Case 2 - Empty Phone Rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 422\", function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Consistent validation error response\", function () {",
+              "    pm.expect(body.success).to.eql(false);",
+              "    pm.expect(body.message).to.eql(\"Validation failed.\");",
+              "    pm.expect(body.data).to.eql(null);",
+              "    pm.expect(body.errors).to.have.property(\"phone\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Empty phone must fail validation."
+      },
+      "response": []
+    },
+    {
+      "name": "05. Case 2b - Null Phone Rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 422\", function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Phone is required when supplied\", function () {",
+              "    pm.expect(body.success).to.eql(false);",
+              "    pm.expect(body.message).to.eql(\"Validation failed.\");",
+              "    pm.expect(body.errors).to.have.property(\"phone\");",
+              "    pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": null\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Null phone must fail validation because phone is not nullable."
+      },
+      "response": []
+    },
+    {
+      "name": "06. Case 3 - Phone Longer Than 15 Characters",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 422\", function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Phone max length error returned\", function () {",
+              "    pm.expect(body.success).to.eql(false);",
+              "    pm.expect(body.message).to.eql(\"Validation failed.\");",
+              "    pm.expect(body.errors).to.have.property(\"phone\");",
+              "    pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"1234567890123456\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "16-character phone must fail the max:15 rule."
+      },
+      "response": []
+    },
+    {
+      "name": "07. Case 4 - Invalid Data Types",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 422\", function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Validation errors returned for each invalid field type\", function () {",
+              "    pm.expect(body.success).to.eql(false);",
+              "    pm.expect(body.message).to.eql(\"Validation failed.\");",
+              "    pm.expect(body.errors).to.have.property(\"phone\");",
+              "    pm.expect(body.errors).to.have.property(\"address\");",
+              "    pm.expect(body.errors).to.have.property(\"department\");",
+              "    pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": [\"9876543210\"],\n  \"address\": 12345,\n  \"department\": [\"Operations\"]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Array and integer values must fail string validation for phone, address and department."
+      },
+      "response": []
+    },
+    {
+      "name": "08. Case 5 - Missing Authentication Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Consistent unauthenticated JSON response\", function () {",
+              "    pm.response.to.have.jsonBody({",
+              "        success: false,",
+              "        message: \"Unauthenticated.\",",
+              "        errors: null,",
+              "        data: null",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Protected route without a Bearer token must return 401 with the standard JSON error shape."
+      },
+      "response": []
+    },
+    {
+      "name": "09. Login - Driver (Forbidden Check)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Driver token returned and saved\", function () {",
+              "    pm.expect(body.success).to.eql(true);",
+              "    pm.expect(body.data.user.roles).to.include(\"Driver\");",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set(\"driver_token\", body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{driver_email}}\",\n  \"password\": \"{{driver_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Login with the seeded Driver account for the 403 permission check."
+      },
+      "response": []
+    },
+    {
+      "name": "10. Non-Employee Profile Access - 403 Forbidden",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Consistent forbidden JSON response\", function () {",
+              "    pm.response.to.have.jsonBody({",
+              "        success: false,",
+              "        message: \"You do not have permission to access this resource.\",",
+              "        errors: null,",
+              "        data: null",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{driver_token}}", "type": "string" }]
+        },
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Authenticated Driver cannot access Employee-only profile endpoints."
+      },
+      "response": []
+    },
+    {
+      "name": "11. Login - Employee Without Profile Record",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Unlinked employee token returned and saved\", function () {",
+              "    pm.expect(body.success).to.eql(true);",
+              "    pm.expect(body.data.user.roles).to.include(\"Employee\");",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set(\"unlinked_token\", body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{unlinked_email}}\",\n  \"password\": \"{{unlinked_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "rahul@example.com has the Employee role but no linked employees row, used to test 404."
+      },
+      "response": []
+    },
+    {
+      "name": "12. Case 6 - Employee Profile Not Found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404\", function () { pm.response.to.have.status(404); });",
+              "pm.test(\"Consistent not-found JSON response\", function () {",
+              "    pm.response.to.have.jsonBody({",
+              "        success: false,",
+              "        message: \"Employee profile not found.\",",
+              "        errors: null,",
+              "        data: null",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{unlinked_token}}", "type": "string" }]
+        },
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Authenticated Employee role with no linked employee record returns 404."
+      },
+      "response": []
+    },
+    {
+      "name": "13. Case 7 - Restricted Fields Rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 422\", function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test(\"Restricted fields are listed as unsupported\", function () {",
+              "    pm.expect(body.success).to.eql(false);",
+              "    pm.expect(body.message).to.eql(\"Only permitted profile fields can be updated.\");",
+              "    pm.expect(body.data).to.eql(null);",
+              "    pm.expect(body.errors.unsupported_fields).to.have.lengthOf(5);",
+              "    pm.expect(body.errors.unsupported_fields).to.include.members([\"employee_code\", \"designation\", \"office_location\", \"status\", \"salary\"]);",
+              "    pm.expect(body.errors.unsupported_fields).to.not.include(\"phone\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"employee_code\": \"EMP-HACK\",\n  \"designation\": \"Chief Executive Officer\",\n  \"office_location\": \"Remote\",\n  \"status\": \"Suspended\",\n  \"salary\": 999999\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Restricted and admin-controlled fields must be rejected."
+      },
+      "response": []
+    },
+    {
+      "name": "14. Case 7b - Verify Profile After Rejected Requests",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () { pm.response.to.have.status(200); });",
+              "const profile = pm.response.json().data;",
+              "pm.test(\"Only the valid update persisted\", function () {",
+              "    pm.expect(profile.phone).to.eql(pm.collectionVariables.get(\"updated_phone\"));",
+              "    pm.expect(profile.address).to.eql(pm.collectionVariables.get(\"updated_address\"));",
+              "    pm.expect(profile.department).to.eql(pm.collectionVariables.get(\"updated_department\"));",
+              "    pm.expect(profile.employee_code).to.eql(\"EMP002\");",
+              "    pm.expect(profile.designation).to.eql(\"Software Developer\");",
+              "    pm.expect(profile).to.not.have.property(\"password\");",
+              "    pm.expect(profile).to.not.have.property(\"status\");",
+              "    pm.expect(profile).to.not.have.property(\"salary\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{employee_token}}", "type": "string" }]
+        },
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/profile",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "profile"]
+        },
+        "description": "Confirm invalid and restricted requests did not modify persisted profile data."
+      },
+      "response": []
+    }
+  ]
+}

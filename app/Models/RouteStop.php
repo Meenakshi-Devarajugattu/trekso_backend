@@ -13,6 +13,8 @@ class RouteStop extends Model
         'route_id',
         'stop_id',
         'stop_order',
+        'pickup_available',
+        'drop_available',
         'arrival_time',
     ];
 
@@ -20,6 +22,8 @@ class RouteStop extends Model
     {
         return [
             'stop_order' => 'integer',
+            'pickup_available' => 'boolean',
+            'drop_available' => 'boolean',
         ];
     }
 

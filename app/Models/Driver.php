@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Driver extends Model
 {
@@ -41,6 +42,16 @@ class Driver extends Model
     public function trips(): HasMany
     {
         return $this->hasMany(Trip::class);
+    }
+
+    public function latestTrip(): HasOne
+    {
+        return $this->hasOne(Trip::class)->latestOfMany('trip_date');
+    }
+
+    public function assignedBus(): HasOne
+    {
+        return $this->hasOne(Bus::class, 'driver_id');
     }
 
     // A driver can verify multiple boarding records.

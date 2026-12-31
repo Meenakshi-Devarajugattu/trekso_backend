@@ -20,6 +20,7 @@ class Employee extends Model
         'department',
         'designation',
         'office_location',
+        'address',
         'joining_date',
     ];
 

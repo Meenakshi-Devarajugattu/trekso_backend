@@ -1,0 +1,541 @@
+{
+  "info": {
+    "_postman_id": "c8e5f0b3-7d40-4ea3-9a2b-2e3f4d5c6b13",
+    "name": "Employee Bus Management System - Day 13 Route Management Tests",
+    "description": "Day 13 / Task 02 proof-of-work collection for administrator Route Management APIs. Run in order. Covers admin login, employee 403 authorization, create/list/view/update route, duplicate route code validation, missing field validation, invalid route id 404, route deactivate/activate status changes and invalid status validation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "admin_email", "value": "admin@example.com" },
+    { "key": "admin_password", "value": "Trekso@123" },
+    { "key": "employee_email", "value": "rahul@example.com" },
+    { "key": "employee_password", "value": "Trekso@123" },
+    { "key": "admin_token", "value": "" },
+    { "key": "employee_token", "value": "" },
+    { "key": "unique_suffix", "value": "" },
+    { "key": "route_name", "value": "" },
+    { "key": "route_code", "value": "" },
+    { "key": "route_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Login - Admin and Generate Unique Route Data",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const suffix = Date.now().toString().slice(-6);",
+              "pm.collectionVariables.set('unique_suffix', suffix);",
+              "pm.collectionVariables.set('route_name', 'Postman Route ' + suffix);",
+              "pm.collectionVariables.set('route_code', 'RTE-PM-' + suffix);",
+              "pm.test('Admin token returned and saved', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.access_token).to.be.a('string').and.not.empty;",
+              "  pm.expect(body.data.user.roles).to.include('Transport Admin');",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('admin_token', body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as Transport Admin, save token and generate unique route name/code for this run."
+      },
+      "response": []
+    },
+    {
+      "name": "02. Login - Employee",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('employee_token', body.data.access_token); }",
+              "pm.test('Employee token returned and saved', function () { pm.expect(body.data.access_token).to.be.a('string').and.not.empty; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as an Employee to verify admin-only route management access."
+      },
+      "response": []
+    },
+    {
+      "name": "03. Employee Access Admin Routes - 403 Forbidden",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 403', function () { pm.response.to.have.status(403); });",
+              "const body = pm.response.json();",
+              "pm.test('Employee is forbidden from admin route APIs', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('You do not have permission to access this resource.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{employee_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes"]
+        },
+        "description": "Administrator authorization check for route management."
+      },
+      "response": []
+    },
+    {
+      "name": "04. Create Route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Route is created with all required fields', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Route created successfully.');",
+              "  pm.expect(body.data.route_name).to.eql(pm.collectionVariables.get('route_name'));",
+              "  pm.expect(body.data.route_code).to.eql(pm.collectionVariables.get('route_code'));",
+              "  pm.expect(body.data.start_location).to.eql('Vijayawada');",
+              "  pm.expect(body.data.end_location).to.eql('Guntur');",
+              "  pm.expect(body.data.status).to.eql('active');",
+              "});",
+              "if (body.data && body.data.id) { pm.collectionVariables.set('route_id', body.data.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"route_name\": \"{{route_name}}\",\n  \"route_code\": \"{{route_code}}\",\n  \"description\": \"Postman route management test\",\n  \"start_location\": \"Vijayawada\",\n  \"end_location\": \"Guntur\",\n  \"total_distance\": 35.5,\n  \"estimated_duration\": 60,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes"]
+        },
+        "description": "Create a new active route and store route_id."
+      },
+      "response": []
+    },
+    {
+      "name": "05. List All Routes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const routeId = Number(pm.collectionVariables.get('route_id'));",
+              "pm.test('Route list includes created route', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Routes retrieved successfully.');",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  pm.expect(body.data.some(function (route) { return route.id === routeId; })).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes"]
+        },
+        "description": "List all routes."
+      },
+      "response": []
+    },
+    {
+      "name": "06. View Route Details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Route details are returned', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Route details retrieved successfully.');",
+              "  pm.expect(body.data.id).to.eql(Number(pm.collectionVariables.get('route_id')));",
+              "  pm.expect(body.data.route_code).to.eql(pm.collectionVariables.get('route_code'));",
+              "  pm.expect(body.data.starting_point).to.eql('Vijayawada');",
+              "  pm.expect(body.data.destination).to.eql('Guntur');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}"]
+        },
+        "description": "View details of the created route."
+      },
+      "response": []
+    },
+    {
+      "name": "07. Update Route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const suffix = pm.collectionVariables.get('unique_suffix');",
+              "pm.test('Route details are updated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Route updated successfully.');",
+              "  pm.expect(body.data.route_name).to.eql('Postman Updated Route ' + suffix);",
+              "  pm.expect(body.data.description).to.eql('Updated by Postman test');",
+              "  pm.expect(body.data.end_location).to.eql('Tenali');",
+              "  pm.expect(body.data.status).to.eql('active');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"route_name\": \"Postman Updated Route {{unique_suffix}}\",\n  \"description\": \"Updated by Postman test\",\n  \"start_location\": \"Vijayawada\",\n  \"end_location\": \"Tenali\",\n  \"total_distance\": 45.5,\n  \"estimated_duration\": 75,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}"]
+        },
+        "description": "Update route details."
+      },
+      "response": []
+    },
+    {
+      "name": "08. Duplicate Route Code - 422 Validation Error",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Duplicate route code is rejected', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Validation failed.');",
+              "  pm.expect(body.errors).to.have.property('route_code');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"route_name\": \"Duplicate Code Route {{unique_suffix}}\",\n  \"route_code\": \"{{route_code}}\",\n  \"start_location\": \"Vijayawada\",\n  \"end_location\": \"Guntur\",\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes"]
+        },
+        "description": "Duplicate route code must fail unique validation."
+      },
+      "response": []
+    },
+    {
+      "name": "09. Missing Required Fields - 422 Validation Error",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Required field errors are returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.errors).to.have.property('route_name');",
+              "  pm.expect(body.errors).to.have.property('route_code');",
+              "  pm.expect(body.errors).to.have.property('start_location');",
+              "  pm.expect(body.errors).to.have.property('end_location');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes"]
+        },
+        "description": "Required fields must not be empty."
+      },
+      "response": []
+    },
+    {
+      "name": "10. Update Invalid Route ID - 404 Not Found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+              "const body = pm.response.json();",
+              "pm.test('Route not found response is returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Route not found.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"route_name\": \"Invalid Route Update\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/999999",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "999999"]
+        },
+        "description": "Validate route ID before updating."
+      },
+      "response": []
+    },
+    {
+      "name": "11. Deactivate Route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Route is deactivated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Route status updated successfully.');",
+              "  pm.expect(body.data.status).to.eql('inactive');",
+              "  pm.expect(body.data.route_status).to.eql('Inactive');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"inactive\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "status"]
+        },
+        "description": "Deactivate the route."
+      },
+      "response": []
+    },
+    {
+      "name": "12. Activate Route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Route is activated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.status).to.eql('active');",
+              "  pm.expect(body.data.route_status).to.eql('Active');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "status"]
+        },
+        "description": "Activate the route again."
+      },
+      "response": []
+    },
+    {
+      "name": "13. Invalid Route Status - 422 Validation Error",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Invalid status is rejected', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.errors).to.have.property('status');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"archived\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "status"]
+        },
+        "description": "Only active/inactive status values are allowed."
+      },
+      "response": []
+    }
+  ]
+}

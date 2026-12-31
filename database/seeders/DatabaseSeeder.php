@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RoleSeeder::class,
+            RbacTestUserSeeder::class,
             UserSeeder::class,
             EmployeeSeeder::class,
             DriverSeeder::class,

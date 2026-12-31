@@ -1,0 +1,674 @@
+{
+  "info": {
+    "_postman_id": "d9f6a1c4-8e51-4fb4-ab3c-3f4a5e6d7c14",
+    "name": "Employee Bus Management System - Day 13 Stop Management & Access Control Tests",
+    "description": "Day 13 / Task 03 & Task 04 proof-of-work collection for Route Stop Management APIs. Run in order. Covers admin/employee login, employee 403 forbidden, unauthenticated 401, bulk adding ordered route stops, viewing ordered stops, rearranging stop order with automatic renumbering, updating stop details/pickup/drop flags, duplicate stop/order validation, invalid order validation, route stop membership 404, removing stop and renumbering, and invalid route 404.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "admin_email", "value": "admin@example.com" },
+    { "key": "admin_password", "value": "Trekso@123" },
+    { "key": "employee_email", "value": "rahul@example.com" },
+    { "key": "employee_password", "value": "Trekso@123" },
+    { "key": "admin_token", "value": "" },
+    { "key": "employee_token", "value": "" },
+    { "key": "unique_suffix", "value": "" },
+    { "key": "route_id", "value": "" },
+    { "key": "vijayawada_stop_id", "value": "" },
+    { "key": "ramavarappadu_stop_id", "value": "" },
+    { "key": "college_stop_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Login - Admin and Generate Unique Route Data",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('unique_suffix', Date.now().toString().slice(-6));",
+              "pm.test('Admin token returned and saved', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.access_token).to.be.a('string').and.not.empty;",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('admin_token', body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as Transport Admin and save the Bearer token."
+      },
+      "response": []
+    },
+    {
+      "name": "02. Create Route for Stop Tests",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Test route is created', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.id).to.be.a('number');",
+              "  pm.expect(body.data.start_location).to.eql('Vijayawada');",
+              "  pm.expect(body.data.end_location).to.eql('Guntur');",
+              "});",
+              "if (body.data && body.data.id) { pm.collectionVariables.set('route_id', body.data.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"route_name\": \"Stop Test Route {{unique_suffix}}\",\n  \"route_code\": \"RTE-STOP-{{unique_suffix}}\",\n  \"description\": \"Postman stop management test route\",\n  \"start_location\": \"Vijayawada\",\n  \"end_location\": \"Guntur\",\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes"]
+        },
+        "description": "Create a unique route used for stop management tests."
+      },
+      "response": []
+    },
+    {
+      "name": "03. Login - Employee",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('employee_token', body.data.access_token); }",
+              "pm.test('Employee token returned and saved', function () { pm.expect(body.data.access_token).to.be.a('string').and.not.empty; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as Employee for Task 04 access-control checks."
+      },
+      "response": []
+    },
+    {
+      "name": "04. Employee Forbidden From Viewing Route Stops - 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 403', function () { pm.response.to.have.status(403); });",
+              "const body = pm.response.json();",
+              "pm.test('Employee cannot access admin route stops', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('You do not have permission to access this resource.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{employee_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 04: employee cannot view route stops."
+      },
+      "response": []
+    },
+    {
+      "name": "05. Unauthenticated Access - 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 401', function () { pm.response.to.have.status(401); });",
+              "const body = pm.response.json();",
+              "pm.test('Unauthenticated response is returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Unauthenticated.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 04: unauthenticated request must return 401."
+      },
+      "response": []
+    },
+    {
+      "name": "06. Add Ordered Stops to Route (Bulk)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Four ordered stops are added', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Stops added to route successfully.');",
+              "  pm.expect(body.data).to.be.an('array').with.lengthOf(4);",
+              "  pm.expect(body.data[0].stop_name).to.eql('Vijayawada Bus Stand');",
+              "  pm.expect(body.data[0].stop_order).to.eql(1);",
+              "  pm.expect(body.data[3].stop_name).to.eql('College');",
+              "  pm.expect(body.data[3].stop_order).to.eql(4);",
+              "  pm.expect(body.data[3].pickup_available).to.eql(false);",
+              "  pm.expect(body.data[3].drop_available).to.eql(true);",
+              "});",
+              "const data = body.data || [];",
+              "if (data[0]) { pm.collectionVariables.set('vijayawada_stop_id', data[0].stop_id); }",
+              "if (data[2]) { pm.collectionVariables.set('ramavarappadu_stop_id', data[2].stop_id); }",
+              "if (data[3]) { pm.collectionVariables.set('college_stop_id', data[3].stop_id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stops\": [\n    {\n      \"stop_name\": \"Vijayawada Bus Stand\",\n      \"location\": \"Vijayawada\",\n      \"stop_order\": 1,\n      \"pickup_available\": true,\n      \"drop_available\": true,\n      \"arrival_time\": \"08:00:00\"\n    },\n    {\n      \"stop_name\": \"Benz Circle\",\n      \"location\": \"Vijayawada\",\n      \"stop_order\": 2,\n      \"pickup_available\": true,\n      \"drop_available\": true,\n      \"arrival_time\": \"08:15:00\"\n    },\n    {\n      \"stop_name\": \"Ramavarappadu\",\n      \"location\": \"Vijayawada\",\n      \"stop_order\": 3,\n      \"pickup_available\": true,\n      \"drop_available\": true,\n      \"arrival_time\": \"08:30:00\"\n    },\n    {\n      \"stop_name\": \"College\",\n      \"location\": \"Guntur\",\n      \"stop_order\": 4,\n      \"pickup_available\": false,\n      \"drop_available\": true,\n      \"arrival_time\": \"09:00:00\"\n    }\n  ]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 03: add the example ordered stops in one request."
+      },
+      "response": []
+    },
+    {
+      "name": "07. View Route Stops",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Route stops are returned in order with pickup/drop flags', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data).to.be.an('array').with.lengthOf(4);",
+              "  pm.expect(body.data.map(function (stop) { return stop.stop_order; })).to.eql([1, 2, 3, 4]);",
+              "  pm.expect(body.data.map(function (stop) { return stop.stop_name; })).to.eql(['Vijayawada Bus Stand', 'Benz Circle', 'Ramavarappadu', 'College']);",
+              "  pm.expect(body.data[3].pickup_available).to.eql(false);",
+              "  pm.expect(body.data[3].drop_available).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 03: view ordered stops for the route."
+      },
+      "response": []
+    },
+    {
+      "name": "08. Rearrange Stop Order - Move Vijayawada to Order 3",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Stop order is updated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Route stop updated successfully.');",
+              "  pm.expect(body.data.stop_name).to.eql('Vijayawada Bus Stand');",
+              "  pm.expect(body.data.stop_order).to.eql(3);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stop_order\": 3,\n  \"pickup_available\": true,\n  \"drop_available\": true\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops/{{vijayawada_stop_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops", "{{vijayawada_stop_id}}"]
+        },
+        "description": "Task 03: rearrange stops; other stops shift and order remains unique."
+      },
+      "response": []
+    },
+    {
+      "name": "09. Verify Renumbered Order After Rearrange",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Stops are correctly renumbered', function () {",
+              "  pm.expect(body.data.map(function (stop) { return stop.stop_name; })).to.eql(['Benz Circle', 'Ramavarappadu', 'Vijayawada Bus Stand', 'College']);",
+              "  pm.expect(body.data.map(function (stop) { return stop.stop_order; })).to.eql([1, 2, 3, 4]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 03: verify automatic stop order correction."
+      },
+      "response": []
+    },
+    {
+      "name": "10. Update Stop Details and Pickup/Drop Availability",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Stop details are updated', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.stop_name).to.eql('College Gate');",
+              "  pm.expect(body.data.location).to.eql('Guntur Main Road');",
+              "  pm.expect(body.data.pickup_available).to.eql(true);",
+              "  pm.expect(body.data.drop_available).to.eql(true);",
+              "  pm.expect(body.data.arrival_time).to.eql('09:05:00');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stop_name\": \"College Gate\",\n  \"location\": \"Guntur Main Road\",\n  \"pickup_available\": true,\n  \"drop_available\": true,\n  \"arrival_time\": \"09:05:00\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops/{{college_stop_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops", "{{college_stop_id}}"]
+        },
+        "description": "Task 03: update stop name, location, availability and arrival time."
+      },
+      "response": []
+    },
+    {
+      "name": "11. Duplicate Stop Name on Same Route - 422",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Duplicate stop validation error is returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.errors).to.have.property('stop_name');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stop_name\": \"Benz Circle\",\n  \"location\": \"Vijayawada\",\n  \"stop_order\": 5,\n  \"pickup_available\": true,\n  \"drop_available\": true\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 03 validation 1: route cannot contain same stop twice."
+      },
+      "response": []
+    },
+    {
+      "name": "12. Duplicate Stop Order on Same Route - 422",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Duplicate stop order validation error is returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.errors).to.have.property('stop_order');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stop_name\": \"Duplicate Order Stop\",\n  \"location\": \"Vijayawada\",\n  \"stop_order\": 1,\n  \"pickup_available\": true,\n  \"drop_available\": true\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 03 validation 3: two stops in same route cannot share order."
+      },
+      "response": []
+    },
+    {
+      "name": "13. Invalid Stop Order (Zero) - 422",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () { pm.response.to.have.status(422); });",
+              "const body = pm.response.json();",
+              "pm.test('Stop order must be positive', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.errors).to.have.property('stop_order');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stop_name\": \"Invalid Order Stop\",\n  \"location\": \"Vijayawada\",\n  \"stop_order\": 0,\n  \"pickup_available\": true,\n  \"drop_available\": true\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 03 validation 2: stop order must be a positive number."
+      },
+      "response": []
+    },
+    {
+      "name": "14. Update Stop Not Belonging to Route - 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+              "const body = pm.response.json();",
+              "pm.test('Stop membership validation error is returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Stop not found on this route.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stop_order\": 1\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops/999999",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops", "999999"]
+        },
+        "description": "Task 03 validation 5: stop must belong to selected route."
+      },
+      "response": []
+    },
+    {
+      "name": "15. Remove Ramavarappadu From Route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Stop is removed from route', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Stop removed from route successfully.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops/{{ramavarappadu_stop_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops", "{{ramavarappadu_stop_id}}"]
+        },
+        "description": "Task 03: remove a stop from route."
+      },
+      "response": []
+    },
+    {
+      "name": "16. Verify Stops Renumbered After Delete",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Remaining stops are renumbered 1..3', function () {",
+              "  pm.expect(body.data).to.be.an('array').with.lengthOf(3);",
+              "  pm.expect(body.data.map(function (stop) { return stop.stop_name; })).to.eql(['Benz Circle', 'Vijayawada Bus Stand', 'College Gate']);",
+              "  pm.expect(body.data.map(function (stop) { return stop.stop_order; })).to.eql([1, 2, 3]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Task 03: verify remaining stop order is correct after delete."
+      },
+      "response": []
+    },
+    {
+      "name": "17. Add Stop to Invalid Route ID - 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+              "const body = pm.response.json();",
+              "pm.test('Route not found response is returned', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Route not found.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stop_name\": \"Invalid Route Stop\",\n  \"location\": \"Vijayawada\",\n  \"stop_order\": 1,\n  \"pickup_available\": true,\n  \"drop_available\": true\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/999999/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "999999", "stops"]
+        },
+        "description": "Task 04: invalid route id returns 404."
+      },
+      "response": []
+    }
+  ]
+}

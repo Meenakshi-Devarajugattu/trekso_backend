@@ -4,7 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Bus extends Model
 {
@@ -18,6 +20,7 @@ class Bus extends Model
         'bus_model',
         'seating_capacity',
         'bus_status',
+        'driver_id',
     ];
 
     protected function casts(): array
@@ -30,5 +33,15 @@ class Bus extends Model
     public function trips(): HasMany
     {
         return $this->hasMany(Trip::class);
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Driver::class);
+    }
+
+    public function latestTrip(): HasOne
+    {
+        return $this->hasOne(Trip::class)->latestOfMany('trip_date');
     }
 }
