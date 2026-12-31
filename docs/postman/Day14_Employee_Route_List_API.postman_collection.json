@@ -1,0 +1,386 @@
+{
+  "info": {
+    "_postman_id": "4f7b2c8e-1a6d-4e9b-9c2f-7d8e6a5b4c14",
+    "name": "Employee Bus Management System - Day 14 Employee Route List API",
+    "description": "Day 14 / Task 07 proof-of-work collection for GET /api/v1/employee/routes. Run requests in order. Covers admin setup of an active route with ordered stops and pickup/drop flags, employee login and active route retrieval, excluding routes after deactivation, plus 401 and 403 authorization checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "admin_email", "value": "admin@example.com" },
+    { "key": "admin_password", "value": "Trekso@123" },
+    { "key": "employee_email", "value": "rahul@example.com" },
+    { "key": "employee_password", "value": "Trekso@123" },
+    { "key": "admin_token", "value": "" },
+    { "key": "employee_token", "value": "" },
+    { "key": "unique_suffix", "value": "" },
+    { "key": "route_name", "value": "" },
+    { "key": "route_code", "value": "" },
+    { "key": "route_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Admin Login and Generate Unique Route Data",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const suffix = Date.now().toString().slice(-6);",
+              "pm.collectionVariables.set('unique_suffix', suffix);",
+              "pm.collectionVariables.set('route_name', 'Task 07 Active Route ' + suffix);",
+              "pm.collectionVariables.set('route_code', 'T07-' + suffix);",
+              "pm.test('Admin token returned and saved', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.access_token).to.be.a('string').and.not.empty;",
+              "  pm.expect(body.data.user.roles).to.include('Transport Admin');",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('admin_token', body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as Transport Admin for test setup."
+      },
+      "response": []
+    },
+    {
+      "name": "02. Create Active Route for Employee List Test",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Active route is created', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Route created successfully.');",
+              "  pm.expect(body.data.route_name).to.eql(pm.collectionVariables.get('route_name'));",
+              "  pm.expect(body.data.route_code).to.eql(pm.collectionVariables.get('route_code'));",
+              "  pm.expect(body.data.status).to.eql('active');",
+              "});",
+              "if (body.data && body.data.id) { pm.collectionVariables.set('route_id', body.data.id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"route_name\": \"{{route_name}}\",\n  \"route_code\": \"{{route_code}}\",\n  \"description\": \"Task 07 employee route list Postman proof route\",\n  \"start_location\": \"Vijayawada\",\n  \"end_location\": \"Guntur\",\n  \"total_distance\": 35.5,\n  \"estimated_duration\": 60,\n  \"status\": \"active\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes"]
+        },
+        "description": "Create an active route and store route_id for the employee route list checks."
+      },
+      "response": []
+    },
+    {
+      "name": "03. Add Ordered Stops with Pickup and Drop Flags",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Four ordered stops added', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Stops added to route successfully.');",
+              "  pm.expect(body.data).to.be.an('array').with.lengthOf(4);",
+              "  pm.expect(body.data.map(function (stop) { return stop.stop_order; })).to.eql([1, 2, 3, 4]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stops\": [\n    {\n      \"stop_name\": \"Vijayawada Bus Stand\",\n      \"location\": \"Vijayawada\",\n      \"stop_order\": 1,\n      \"pickup_available\": true,\n      \"drop_available\": true,\n      \"arrival_time\": \"08:00:00\"\n    },\n    {\n      \"stop_name\": \"Benz Circle\",\n      \"location\": \"Vijayawada\",\n      \"stop_order\": 2,\n      \"pickup_available\": true,\n      \"drop_available\": true,\n      \"arrival_time\": \"08:15:00\"\n    },\n    {\n      \"stop_name\": \"Ramavarappadu\",\n      \"location\": \"Vijayawada\",\n      \"stop_order\": 3,\n      \"pickup_available\": true,\n      \"drop_available\": false,\n      \"arrival_time\": \"08:30:00\"\n    },\n    {\n      \"stop_name\": \"College\",\n      \"location\": \"Guntur\",\n      \"stop_order\": 4,\n      \"pickup_available\": false,\n      \"drop_available\": true,\n      \"arrival_time\": \"09:00:00\"\n    }\n  ]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/stops",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "stops"]
+        },
+        "description": "Add four stops in sequence with mixed pickup/drop availability for the employee API proof."
+      },
+      "response": []
+    },
+    {
+      "name": "04. Employee Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Employee token returned and saved', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.data.access_token).to.be.a('string').and.not.empty;",
+              "  pm.expect(body.data.user.roles).to.include('Employee');",
+              "});",
+              "if (body.data && body.data.access_token) { pm.collectionVariables.set('employee_token', body.data.access_token); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "login"]
+        },
+        "description": "Authenticate as an Employee and save employee_token."
+      },
+      "response": []
+    },
+    {
+      "name": "05. Employee Get Available Routes - Active Route Included",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const routeId = Number(pm.collectionVariables.get('route_id'));",
+              "const testRoute = body.data.find(function (route) { return route.id === routeId; });",
+              "pm.test('Success response and active-only list', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Available routes fetched successfully');",
+              "  pm.expect(body.errors).to.eql(null);",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  pm.expect(body.data.every(function (route) { return route.status === 'active'; })).to.eql(true);",
+              "});",
+              "pm.test('Created active route is present with route details', function () {",
+              "  pm.expect(testRoute).to.not.eql(undefined);",
+              "  pm.expect(testRoute.route_name).to.eql(pm.collectionVariables.get('route_name'));",
+              "  pm.expect(testRoute.route_code).to.eql(pm.collectionVariables.get('route_code'));",
+              "  pm.expect(testRoute.start_location).to.eql('Vijayawada');",
+              "  pm.expect(testRoute.end_location).to.eql('Guntur');",
+              "});",
+              "pm.test('Stops are in correct sequence with pickup/drop flags', function () {",
+              "  pm.expect(testRoute.stops).to.be.an('array').with.lengthOf(4);",
+              "  pm.expect(testRoute.stops.map(function (stop) { return stop.stop_name; })).to.eql(['Vijayawada Bus Stand', 'Benz Circle', 'Ramavarappadu', 'College']);",
+              "  pm.expect(testRoute.stops.map(function (stop) { return stop.stop_order; })).to.eql([1, 2, 3, 4]);",
+              "  pm.expect(testRoute.stops.map(function (stop) { return stop.is_pickup_point; })).to.eql([true, true, true, false]);",
+              "  pm.expect(testRoute.stops.map(function (stop) { return stop.is_drop_point; })).to.eql([true, true, false, true]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{employee_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "routes"]
+        },
+        "description": "Authenticated employee retrieves active routes, ordered stops and pickup/drop information."
+      },
+      "response": []
+    },
+    {
+      "name": "06. Admin Deactivate Test Route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('Route status changed to inactive', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Route status updated successfully.');",
+              "  pm.expect(body.data.status).to.eql('inactive');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"inactive\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/admin/routes/{{route_id}}/status",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "admin", "routes", "{{route_id}}", "status"]
+        },
+        "description": "Deactivate the test route so the employee API exclusion check can be verified."
+      },
+      "response": []
+    },
+    {
+      "name": "07. Employee Get Routes - Inactive Route Excluded",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const routeId = Number(pm.collectionVariables.get('route_id'));",
+              "pm.test('Inactive route is excluded from employee route list', function () {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.message).to.eql('Available routes fetched successfully');",
+              "  pm.expect(body.data.some(function (route) { return route.id === routeId; })).to.eql(false);",
+              "  pm.expect(body.data.every(function (route) { return route.status === 'active'; })).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{employee_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "routes"]
+        },
+        "description": "Employee retrieves routes again after deactivation; the inactive route must not appear."
+      },
+      "response": []
+    },
+    {
+      "name": "08. Employee Routes Without Token - 401 Unauthenticated",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 401', function () { pm.response.to.have.status(401); });",
+              "const body = pm.response.json();",
+              "pm.test('Unauthenticated response is consistent', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('Unauthenticated.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "routes"]
+        },
+        "description": "Verify the employee route list endpoint requires authentication."
+      },
+      "response": []
+    },
+    {
+      "name": "09. Admin Access Employee Routes - 403 Forbidden",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 403', function () { pm.response.to.have.status(403); });",
+              "const body = pm.response.json();",
+              "pm.test('Admin is forbidden from employee-only route list', function () {",
+              "  pm.expect(body.success).to.eql(false);",
+              "  pm.expect(body.message).to.eql('You do not have permission to access this resource.');",
+              "  pm.expect(body.data).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/employee/routes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "employee", "routes"]
+        },
+        "description": "Verify the employee route list endpoint is restricted to employees only."
+      },
+      "response": []
+    }
+  ]
+}

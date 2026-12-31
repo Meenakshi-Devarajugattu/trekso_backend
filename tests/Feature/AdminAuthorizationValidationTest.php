@@ -27,6 +27,15 @@ class AdminAuthorizationValidationTest extends TestCase
         ['GET', '/api/v1/admin/drivers/1'],
         ['PUT', '/api/v1/admin/drivers/1'],
         ['DELETE', '/api/v1/admin/drivers/1'],
+        ['GET', '/api/v1/admin/routes'],
+        ['POST', '/api/v1/admin/routes'],
+        ['GET', '/api/v1/admin/routes/1'],
+        ['PUT', '/api/v1/admin/routes/1'],
+        ['PATCH', '/api/v1/admin/routes/1/status'],
+        ['GET', '/api/v1/admin/routes/1/stops'],
+        ['POST', '/api/v1/admin/routes/1/stops'],
+        ['PUT', '/api/v1/admin/routes/1/stops/1'],
+        ['DELETE', '/api/v1/admin/routes/1/stops/1'],
     ];
 
     protected function setUp(): void
@@ -136,6 +145,11 @@ class AdminAuthorizationValidationTest extends TestCase
 
         $this->withHeaders($headers)
             ->getJson('/api/v1/admin/drivers')
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->withHeaders($headers)
+            ->getJson('/api/v1/admin/routes')
             ->assertOk()
             ->assertJsonPath('success', true);
     }

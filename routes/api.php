@@ -6,6 +6,9 @@ use App\Http\Controllers\Api\V1\BusController;
 use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmployeeProfileController;
+use App\Http\Controllers\Api\V1\EmployeeRouteController;
+use App\Http\Controllers\Api\V1\RouteController;
+use App\Http\Controllers\Api\V1\StopController;
 use App\Http\Controllers\Api\V1\TripController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +57,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/employee/profile', [EmployeeProfileController::class, 'show']);
             Route::put('/employee/profile', [EmployeeProfileController::class, 'update']);
+            Route::get('/employee/routes', [EmployeeRouteController::class, 'index']);
         });
 
         // Driver routes
@@ -84,6 +88,15 @@ Route::prefix('v1')->group(function () {
             Route::get('/admin/drivers/{id}', [DriverController::class, 'show']);
             Route::put('/admin/drivers/{id}', [DriverController::class, 'update']);
             Route::delete('/admin/drivers/{id}', [DriverController::class, 'destroy']);
+            Route::get('/admin/routes', [RouteController::class, 'index']);
+            Route::post('/admin/routes', [RouteController::class, 'store']);
+            Route::get('/admin/routes/{id}', [RouteController::class, 'show']);
+            Route::put('/admin/routes/{id}', [RouteController::class, 'update']);
+            Route::patch('/admin/routes/{id}/status', [RouteController::class, 'updateStatus']);
+            Route::get('/admin/routes/{id}/stops', [StopController::class, 'index']);
+            Route::post('/admin/routes/{id}/stops', [StopController::class, 'store']);
+            Route::put('/admin/routes/{id}/stops/{stopId}', [StopController::class, 'update']);
+            Route::delete('/admin/routes/{id}/stops/{stopId}', [StopController::class, 'destroy']);
             Route::get('/admin/trips', [TripController::class, 'index']);
 
             // Existing Day 08 endpoints preserved under admin access

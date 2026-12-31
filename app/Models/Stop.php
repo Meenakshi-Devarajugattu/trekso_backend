@@ -39,6 +39,8 @@ class Stop extends Model
         'route_id'
     )->withPivot([
         'stop_order',
+        'pickup_available',
+        'drop_available',
         'arrival_time',
         'created_at',
     ]);

@@ -12,6 +12,8 @@ class RouteSeeder extends Seeder
         $routes = [
             [
                 'route_name' => 'Vijayawada to Guntur Express',
+                'route_code' => 'RTE-VJA-GNT',
+                'description' => 'Daily express service between Vijayawada and Guntur.',
                 'start_location' => 'Vijayawada',
                 'end_location' => 'Guntur',
                 'total_distance' => 35.00,
@@ -21,7 +23,7 @@ class RouteSeeder extends Seeder
         ];
 
         foreach ($routes as $data) {
-            Route::firstOrCreate(
+            Route::updateOrCreate(
                 ['route_name' => $data['route_name']],
                 $data
             );
